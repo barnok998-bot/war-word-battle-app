@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>War Word Battle — Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --gold: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      background: var(--card-2);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--gold);
+    }
+    .nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .nav button {
+      padding: 10px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav button.active {
+      background: var(--accent);
+      color: #06202e;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .hp-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .hp-bar {
+      height: 10px;
+      background: #0b1220;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.25s ease;
+    }
+    .hp-fill.enemy {
+      background: linear-gradient(90deg, #ef4444, #f97316);
+    }
+    .word-box {
+      text-align: center;
+      background: var(--card-2);
+      padding: 18px 12px;
+      border-radius: 14px;
+      margin: 12px 0;
+    }
+    .word-main {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+    .word-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .opt-btn {
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .opt-btn:hover:not(:disabled) { background: #334155; }
+    .opt-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .prep-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .prep-item {
+      background: var(--card-2);
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .prep-item.selected {
+      border-color: var(--accent);
+      background: #17354d;
+    }
+    .primary-btn {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #06202e;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .shop-item, .inv-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-2);
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .buy-btn {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--gold);
+      color: #1f1300;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status {
+      min-height: 22px;
+      margin-top: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <strong>⚔️ War Word Battle</strong>
+        <div id="player-label" style="font-size:12px;color:var(--muted);">O‘yinchi</div>
+      </div>
+      <div class="badge" id="token-badge">🪙 50 Token</div>
+    </div>
+
+    <div class="nav">
+      <button id="tab-battle" class="active" onclick="switchTab('battle')">Jang</button>
+      <button id="tab-shop" onclick="switchTab('shop')">Do‘kon</button>
+      <button id="tab-inv" onclick="switchTab('inv')">Inventar</button>
+    </div>
+
+    <!-- JANG BO'LIMI -->
+    <div id="view-battle" class="card">
+      <div id="prep-panel">
+        <h3 style="margin:0 0 6px;">Jang tayyorgarligi (maks. 2 ta)</h3>
+        <div style="font-size:13px;color:var(--muted);">
+          Sila (+20 zarba), 2xTok (2x token), Ko‘z (3s xato pauzasini o‘tkazib yuboradi). Totem 0 HP da avtomatik tiklaydi.
+        </div>
+        <div class="prep-grid" id="prep-list"></div>
+        <button class="primary-btn" onclick="startBattle()">Jangni boshlash</button>
+      </div>
+
+      <div id="game-panel" style="display:none;">
+        <div class="hp-row">
+          <span id="p-hp-text">Siz: 100 HP</span>
+          <span id="round-text">Bosqich 1/5</span>
+        </div>
+        <div class="hp-bar"><div class="hp-fill" id="p-hp-bar" style="width:100%"></div></div>
+
+        <div class="hp-row">
+          <span id="e-hp-text">Raqib: 100 HP</span>
+          <span id="active-buffs" style="font-size:12px;color:var(--accent);"></span>
+        </div>
+        <div class="hp-bar"><div class="hp-fill enemy" id="e-hp-bar" style="width:100%"></div></div>
+
+        <div class="word-box">
+          <div class="word-main" id="word-prompt">—</div>
+          <div class="word-sub" id="word-lang">Tarjimani tanlang</div>
+        </div>
+
+        <div class="options" id="options-box"></div>
+        <div class="status" id="battle-status"></div>
+      </div>
+    </div>
+
+    <!-- DO'KON BO'LIMI -->
+    <div id="view-shop" class="card" style="display:none;">
+      <h3 style="margin:0 0 12px;">🛒 Do‘kon</h3>
+      <div id="shop-list"></div>
+      <div class="status" id="shop-status"></div>
+    </div>
+
+    <!-- INVENTAR BO'LIMI -->
+    <div id="view-inv" class="card" style="display:none;">
+      <h3 style="margin:0 0 12px;">🎒 Inventar</h3>
+      <div id="inv-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (user) {
+        document.getElementById("player-label").textContent = user.first_name + (user.username ? ` (@${user.username})` : "");
+      }
+    }
+
+    const ITEMS = [
+      { id: "sila", name: "⚡ Sila", price: 30, desc: "To‘g‘ri javobda 20 XP zarba" },
+      { id: "tok2x", name: "🪙 2xTok", price: 25, desc: "Jang yakunida 2x token" },
+      { id: "koz", name: "👁 Ko‘z", price: 15, desc: "Xatoda 3s kutishni o‘tkazadi" },
+      { id: "totem", name: "🛡 Totem", price: 40, desc: "0 HP da 50 HP bilan tiriltiradi" }
+    ];
+
+    const WORDS = [
+      { q: "Apple", sub: "English → Uzbek", a: "Olma", opts: ["Olma", "Kitob", "Suv", "Uy"] },
+      { q: "Книга", sub: "Russian → Uzbek", a: "Kitob", opts: ["Do‘st", "Kitob", "Quyosh", "Shahar"] },
+      { q: "Maktab", sub: "Uzbek → English", a: "School", opts: ["Water", "School", "Moon", "Tree"] },
+      { q: "Вода", sub: "Russian → Uzbek", a: "Suv", opts: ["Olov", "Havo", "Suv", "Yer"] },
+      { q: "Sun", sub: "English → Uzbek", a: "Quyosh", opts: ["Yulduz", "Oy", "Quyosh", "Bulut"] },
+      { q: "Друг", sub: "Russian → Uzbek", a: "Do‘st", opts: ["Do‘st", "Dushman", "Ustoz", "Qo‘shni"] },
+      { q: "Kitob", sub: "Uzbek → English", a: "Book", opts: ["Pen", "Book", "Desk", "Bag"] },
+      { q: "Город", sub: "Russian → Uzbek", a: "Shahar", opts: ["Qishloq", "Shahar", "Daryo", "Tog‘"] },
+      { q: "Friend", sub: "English → Uzbek", a: "Do‘st", opts: ["Oila", "Do‘st", "Sinf", "Bog‘"] },
+      { q: "Время", sub: "Russian → Uzbek", a: "Vaqt", opts: ["Vaqt", "Kun", "Yil", "Soat"] }
+    ];
+
+    const STORAGE_KEY = "war_word_battle_state_v1";
+    let state = loadState();
+    let selectedPrep = [];
+    let battle = null;
+
+    function defaultState() {
+      return {
+        tokens: 50,
+        inv: { sila: 1, tok2x: 1, koz: 1, totem: 1 }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          tokens: typeof parsed.tokens === "number" ? parsed.tokens : 50,
+          inv: Object.assign({ sila: 0, tok2x: 0, koz: 0, totem: 0 }, parsed.inv || {})
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderHeader();
+      renderShop();
+      renderInv();
+      renderPrep();
+    }
+
+    function renderHeader() {
+      document.getElementById("token-badge").textContent = `🪙 ${state.tokens} Token`;
+    }
+
+    function switchTab(tab) {
+      ["battle", "shop", "inv"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+        document.getElementById(`view-${t}`).style.display = t === tab ? "block" : "none";
+      });
+      if (tab === "shop") renderShop();
+      if (tab === "inv") renderInv();
+      if (tab === "battle") renderPrep();
+    }
+
+    function renderShop() {
+      const box = document.getElementById("shop-list");
+      box.innerHTML = ITEMS.map(item => `
+        <div class="shop-item">
+          <div>
+            <div style="font-weight:700;">${item.name} — ${item.price} Token</div>
+            <div style="font-size:12px;color:var(--muted);">${item.desc} (Sizda: ${state.inv[item.id] || 0})</div>
+          </div>
+          <button class="buy-btn" onclick="buyItem('${item.id}')">Olish</button>
+        </div>
+      `).join("");
+    }
+
+    function buyItem(id) {
+      const item = ITEMS.find(i => i.id === id);
+      const st = document.getElementById("shop-status");
+      if (!item) return;
+      if (state.tokens < item.price) {
+        st.textContent = "Token yetarli emas!";
+        st.className = "status bad";
+        return;
+      }
+      state.tokens -= item.price;
+      state.inv[id] = (state.inv[id] || 0) + 1;
+      saveState();
+      st.textContent = `${item.name} xarid qilindi!`;
+      st.className = "status ok";
+    }
+
+    function renderInv() {
+      const box = document.getElementById("inv-list");
+      box.innerHTML = ITEMS.map(item => `
+        <div class="inv-item">
+          <div>
+            <div style="font-weight:700;">${item.name}</div>
+            <div style="font-size:12px;color:var(--muted);">${item.desc}</div>
+          </div>
+          <div class="badge">${state.inv[item.id] || 0} ta</div>
+        </div>
+      `).join("");
+    }
+
+    function renderPrep() {
+      const prepIds = ["sila", "tok2x", "koz"];
+      const box = document.getElementById("prep-list");
+      selectedPrep = selectedPrep.filter(id => (state.inv[id] || 0) > 0);
+      box.innerHTML = prepIds.map(id => {
+        const item = ITEMS.find(i => i.id === id);
+        const count = state.inv[id] || 0;
+        const active = selectedPrep.includes(id);
+        return `
+          <div class="prep-item ${active ? "selected" : ""}" onclick="togglePrep('${id}')">
+            <div style="font-weight:700;">${item.name}</div>
+            <div style="font-size:11px;color:var(--muted);">Bori: ${count}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function togglePrep(id) {
+      if ((state.inv[id] || 0) <= 0) return;
+      if (selectedPrep.includes(id)) {
+        selectedPrep = selectedPrep.filter(x => x !== id);
+      } else {
+        if (selectedPrep.length >= 2) return;
+        selectedPrep.push(id);
+      }
+      renderPrep();
+    }
+
+    function startBattle() {
+      const buffs = {
+        sila: selectedPrep.includes("sila"),
+        tok2x: selectedPrep.includes("tok2x"),
+        koz: selectedPrep.includes("koz")
+      };
+      ["sila", "tok2x", "koz"].forEach(k => {
+        if (buffs[k] && state.inv[k] > 0) state.inv[k] -= 1;
+      });
+      saveState();
+
+      const pool = [...WORDS].sort(() => Math.random() - 0.5).slice(0, 5);
+      battle = {
+        pHp: 100,
+        eHp: 100,
+        step: 0,
+        total: pool.length,
+        pool,
+        buffs,
+        locked: false,
+        earnedTokens: 10
+      };
+
+      document.getElementById("prep-panel").style.display = "none";
+      document.getElementById("game-panel").style.display = "block";
+      renderBattle();
+    }
+
+    function renderBattle() {
+      if (!battle) return;
+      document.getElementById("p-hp-text").textContent = `Siz: ${battle.pHp} HP`;
+      document.getElementById("e-hp-text").textContent = `Raqib: ${battle.eHp} HP`;
+      document.getElementById("p-hp-bar").style.width = `${Math.max(0, battle.pHp)}%`;
+      document.getElementById("e-hp-bar").style.width = `${Math.max(0, battle.eHp)}%`;
+      document.getElementById("round-text").textContent = `Savol ${Math.min(battle.step + 1, battle.total)}/${battle.total}`;
+
+      const activeNames = [];
+      if (battle.buffs.sila) activeNames.push("Sila");
+      if (battle.buffs.tok2x) activeNames.push("2xTok");
+      if (battle.buffs.koz) activeNames.push("Ko‘z");
+      if ((state.inv.totem || 0) > 0) activeNames.push("Totem tayyor");
+      document.getElementById("active-buffs").textContent = activeNames.join(" • ");
+
+      if (battle.pHp <= 0 || battle.eHp <= 0 || battle.step >= battle.total) {
+        finishBattle();
+        return;
+      }
+
+      const w = battle.pool[battle.step];
+      document.getElementById("word-prompt").textContent = w.q;
+      document.getElementById("word-lang").textContent = w.sub;
+
+      const optBox = document.getElementById("options-box");
+      optBox.innerHTML = w.opts.map(opt => `
+        <button class="opt-btn" onclick="answerWord('${opt.replace(/'/g, "\\'")}')">${opt}</button>
+      `).join("");
+    }
+
+    function answerWord(choice) {
+      if (!battle || battle.locked) return;
+      const w = battle.pool[battle.step];
+      const st = document.getElementById("battle-status");
+
+      if (choice === w.a) {
+        const dmg = battle.buffs.sila ? 20 : 10;
+        battle.eHp = Math.max(0, battle.eHp - dmg);
+        battle.earnedTokens += 5;
+        st.textContent = `To‘g‘ri! Raqibga -${dmg} HP zarba.`;
+        st.className = "status ok";
+        battle.step += 1;
+        renderBattle();
+      } else {
+        battle.pHp = Math.max(0, battle.pHp - 15);
+        if (battle.pHp === 0 && (state.inv.totem || 0) > 0) {
+          state.inv.totem -= 1;
+          battle.pHp = 50;
+          saveState();
+          st.textContent = "0 HP! Totem ishga tushdi — 50 HP bilan tiklandingiz!";
+          st.className = "status ok";
+          battle.step += 1;
+          renderBattle();
+          return;
+        }
+        if (battle.pHp === 0) {
+          renderBattle();
+          return;
+        }
+        if (battle.buffs.koz) {
+          battle.buffs.koz = false;
+          st.textContent = "Xato (-15 HP), lekin Ko‘z 3s pauzani o‘tkazib yubordi!";
+          st.className = "status ok";
+          battle.step += 1;
+          renderBattle();
+          return;
+        }
+        battle.locked = true;
+        setButtonsDisabled(true);
+        st.textContent = "Xato (-15 HP)! 3 soniya kutish...";
+        st.className = "status bad";
+        setTimeout(() => {
+          if (!battle) return;
+          battle.locked = false;
+          setButtonsDisabled(false);
+          battle.step += 1;
+          st.textContent = "";
+          renderBattle();
+        }, 3000);
+      }
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.querySelectorAll(".opt-btn").forEach(b => (b.disabled = disabled));
+    }
+
+    function finishBattle() {
+      const won = battle.eHp === 0 || (battle.pHp > 0 && battle.pHp >= battle.eHp);
+      let reward = won ? battle.earnedTokens + 15 : Math.floor(battle.earnedTokens / 2);
+      if (battle.buffs.tok2x) reward *= 2;
+
+      state.tokens += reward;
+      saveState();
+
+      document.getElementById("options-box").innerHTML = `
+        <button class="primary-btn" style="grid-column: span 2;" onclick="resetBattle()">Yana tayyorlanish</button>
+      `;
+      const st = document.getElementById("battle-status");
+      st.textContent = `${won ? "🏆 G‘alaba!" : "⚔️ Jang tugadi!"} +${reward} Token qo‘shildi.`;
+      st.className = won ? "status ok" : "status bad";
+      battle = null;
+    }
+
+    function resetBattle() {
+      document.getElementById("game-panel").style.display = "none";
+      document.getElementById("prep-panel").style.display = "block";
+      document.getElementById("battle-status").textContent = "";
+      renderPrep();
+    }
+
+    renderHeader();
+    renderPrep();
+    renderShop();
+    renderInv();
+  </script>
+</body>
+</html>
